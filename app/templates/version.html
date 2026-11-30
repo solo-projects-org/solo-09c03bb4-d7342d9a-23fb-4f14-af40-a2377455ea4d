@@ -22,6 +22,48 @@
 </div>
 
 <div class="card">
+  <h2 style="margin-top:0">本版结论依据（存档后不再随后续修改变化）</h2>
+  {% if basis %}
+  <p class="muted" style="margin-top:0">
+    本版结论生成时所用的规则快照与季报修订已一同存档；后续更正季报或修改规则，本依据照旧。
+  </p>
+  <h3 style="font-size:14px;margin:12px 0 6px">规则依据（规则指纹 <span class="mono">{{ basis.rule_hash[:12] }}…</span>）</h3>
+  {% if basis_rules %}
+  <table>
+    <thead><tr><th>作物族</th><th>连种上限</th><th>最长未种季数</th></tr></thead>
+    <tbody>
+    {% for r in basis_rules %}
+      <tr><td>{{ r.crop_family }}</td><td>{{ r.max_consecutive }}</td><td>{{ r.max_fallow }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">规则快照缺失（指纹 <span class="mono">{{ basis.rule_hash }}</span>），无法还原规则明细。</p>
+  {% endif %}
+  <h3 style="font-size:14px;margin:14px 0 6px">季报修订依据（复用存档的修订行）</h3>
+  <table>
+    <thead><tr><th>季序号</th><th>修订号</th><th>种植起始日</th><th>种植结束日</th><th>作物族</th></tr></thead>
+    <tbody>
+    {% for r in basis_records %}
+      <tr><td>第 {{ r.season }} 季</td><td>r{{ r.revision }}</td>
+        <td>{{ r.start_date }}</td><td>{{ r.end_date }}</td><td>{{ r.crop_family }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">无存档记录</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="issue-box pending">
+    <strong>仅留存指纹，缺少对照依据。</strong>
+    <div style="margin-top:4px">
+      该版本为早期结论，只保存了种植记录指纹与规则指纹，未存档当时的季报修订与规则明细。
+      原判定（上方问题清单）仍可查看，但在两版对照中无法用它做交叉重判，对照页会提示“缺依据”。
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
   <h2 style="margin-top:0">问题清单（{{ findings|length }}）</h2>
   {% if findings %}
     {% for f in findings %}

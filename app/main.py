@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadSignature, URLSafeSerializer
 
-from . import analyzer, rules_service
+from . import analyzer, comparison, rules_service
 from .db import get_connection, init_db, utcnow
 from .importer import import_csv
 
@@ -204,6 +204,10 @@ def plot_detail(request: Request, plot_id: str):
             "SELECT * FROM conclusions WHERE plot_id = ? ORDER BY version DESC",
             (plot_id,)).fetchall()
         rules = conn.execute("SELECT * FROM rules ORDER BY crop_family").fetchall()
+        basis_versions = {
+            row["conclusion_id"]: row for row in conn.execute(
+                "SELECT * FROM conclusion_basis").fetchall()}
+        family_options = _comparison_family_options(conn, plot_id)
         return templates.TemplateResponse(request, "plot.html", {
             "plot_id": plot_id,
             "records": records,
@@ -211,6 +215,8 @@ def plot_detail(request: Request, plot_id: str):
             "conclusion": conclusion,
             "findings": findings,
             "history": history,
+            "basis_versions": basis_versions,
+            "family_options": family_options,
             "rules": rules,
             "flashes": _pop_flashes(request),
         })
@@ -259,10 +265,98 @@ def conclusion_version(request: Request, plot_id: str, version: int):
         if conc is None:
             return HTMLResponse("结论版本不存在", status_code=404)
         findings = json.loads(conc["findings_json"])
+        basis = analyzer.get_basis(conn, conc["id"])
+        basis_rules = analyzer.load_rule_snapshot(conn, basis["rule_hash"]) if basis else None
+        basis_records = analyzer.load_basis_records(conn, basis) if basis else None
         return templates.TemplateResponse(request, "version.html", {
             "plot_id": plot_id,
             "conc": conc, "findings": findings,
+            "basis": basis, "basis_rules": basis_rules,
+            "basis_records": basis_records,
         })
+    finally:
+        conn.close()
+
+
+def _comparison_family_options(conn, plot_id: str) -> list[str]:
+    """可选作物族：当前记录 ∪ 两版依据快照中出现过的作物族。"""
+    families = {r["crop_family"] for r in conn.execute(
+        "SELECT DISTINCT crop_family FROM records WHERE plot_id = ?",
+        (plot_id,)).fetchall()}
+    for basis in conn.execute(
+            """SELECT b.record_snapshot_json FROM conclusion_basis b
+               JOIN conclusions c ON c.id = b.conclusion_id
+               WHERE c.plot_id = ?""", (plot_id,)).fetchall():
+        ids = json.loads(basis["record_snapshot_json"])
+        if not ids:
+            continue
+        placeholders = ",".join("?" for _ in ids)
+        for r in conn.execute(
+                f"SELECT DISTINCT crop_family FROM records WHERE id IN ({placeholders})",
+                ids).fetchall():
+            families.add(r["crop_family"])
+    return sorted(families)
+
+
+def _load_two_versions(conn, plot_id: str, old_version: int, new_version: int):
+    old_conc = conn.execute(
+        "SELECT * FROM conclusions WHERE plot_id = ? AND version = ?",
+        (plot_id, old_version)).fetchone()
+    new_conc = conn.execute(
+        "SELECT * FROM conclusions WHERE plot_id = ? AND version = ?",
+        (plot_id, new_version)).fetchone()
+    return old_conc, new_conc
+
+
+@app.get("/plots/{plot_id}/compare", response_class=HTMLResponse)
+def compare_page(request: Request, plot_id: str,
+                 old: int | None = None, new: int | None = None,
+                 family: str | None = None):
+    conn = get_connection()
+    try:
+        versions = conn.execute(
+            "SELECT id, version, created_at, is_current FROM conclusions "
+            "WHERE plot_id = ? ORDER BY version", (plot_id,)).fetchall()
+        families = _comparison_family_options(conn, plot_id)
+        data = None
+        error = None
+        if old is not None and new is not None and family:
+            if old == new:
+                error = "请选择两个不同的结论版本进行对照。"
+            elif not families:
+                error = "该地块暂无可对照的作物族。"
+            else:
+                old_conc, new_conc = _load_two_versions(conn, plot_id, old, new)
+                if old_conc is None or new_conc is None:
+                    error = "所选结论版本不存在，请重新选择。"
+                elif family not in families:
+                    error = f"所选作物族“{family}”在该地块两版记录中均不存在。"
+                else:
+                    data = comparison.build_comparison(
+                        conn, plot_id, old_conc, new_conc, family)
+        return templates.TemplateResponse(request, "compare.html", {
+            "plot_id": plot_id,
+            "versions": versions,
+            "families": families,
+            "sel_old": old, "sel_new": new, "sel_family": family,
+            "data": data, "error": error,
+            "flashes": _pop_flashes(request),
+        })
+    finally:
+        conn.close()
+
+
+@app.get("/api/plots/{plot_id}/compare")
+def api_compare(plot_id: str, old: int, new: int, family: str):
+    conn = get_connection()
+    try:
+        old_conc, new_conc = _load_two_versions(conn, plot_id, old, new)
+        if old_conc is None or new_conc is None:
+            return JSONResponse({"detail": "结论版本不存在"}, status_code=404)
+        if old == new:
+            return JSONResponse({"detail": "两版版本号不能相同"}, status_code=400)
+        data = comparison.build_comparison(conn, plot_id, old_conc, new_conc, family)
+        return JSONResponse(data)
     finally:
         conn.close()
 

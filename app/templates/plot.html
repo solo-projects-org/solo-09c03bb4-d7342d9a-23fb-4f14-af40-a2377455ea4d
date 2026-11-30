@@ -72,9 +72,48 @@
 </div>
 
 <div class="card">
+  <h2 style="margin-top:0">两版结论对照（连种问题归因）</h2>
+  {% if history|length >= 2 %}
+  <form method="get" action="/plots/{{ plot_id }}/compare" class="form-row">
+    <div>
+      <label>旧版结论</label>
+      <select name="old" required>
+        {% for h in history | reverse %}
+        <option value="{{ h.version }}">v{{ h.version }}（{{ h.created_at }} UTC）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>新版结论</label>
+      <select name="new" required>
+        {% for h in history %}
+        <option value="{{ h.version }}" {% if h.is_current %}selected{% endif %}>v{{ h.version }}（{{ h.created_at }} UTC）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>作物族</label>
+      <select name="family" required>
+        {% for fam in family_options %}
+        <option value="{{ fam }}">{{ fam }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div><button class="btn" type="submit">开始对照</button></div>
+  </form>
+  <p class="muted" style="margin-bottom:0">
+    对照将列出两版原判定，并用“新版季报 × 旧版规则”“旧版季报 × 新版规则”各重判一次，
+    区分待补报与确定超限，说明变化来自季报、规则还是两者合用。
+  </p>
+  {% else %}
+  <p class="muted" style="margin-bottom:0">该地块目前只有一个结论版本，产生新版本后即可进行两版对照。</p>
+  {% endif %}
+</div>
+
+<div class="card">
   <h2 style="margin-top:0">结论版本历史（旧结论仍可查）</h2>
   <table>
-    <thead><tr><th>版本</th><th>状态</th><th>问题数</th><th>是否现行</th><th>复核</th><th>生成时间 (UTC)</th><th></th></tr></thead>
+    <thead><tr><th>版本</th><th>状态</th><th>问题数</th><th>是否现行</th><th>复核</th><th>依据存档</th><th>生成时间 (UTC)</th><th></th></tr></thead>
     <tbody>
     {% for h in history %}
       <tr>
@@ -83,11 +122,15 @@
         <td>{{ h.findings_json | from_json | length }}</td>
         <td>{% if h.is_current %}<span class="badge b-review">现行</span>{% else %}<span class="muted">历史</span>{% endif %}</td>
         <td>{% if h.confirmed %}<span class="badge b-confirmed">已确认 {{ h.confirmed_at }}</span>{% else %}<span class="muted">未确认</span>{% endif %}</td>
+        <td>
+          {% if h.id in basis_versions %}<span class="badge b-ok">季报+规则依据已存档</span>
+          {% else %}<span class="badge b-pending">仅指纹 · 对照缺依据</span>{% endif %}
+        </td>
         <td class="muted">{{ h.created_at }}</td>
         <td><a class="btn small secondary" href="/plots/{{ plot_id }}/versions/{{ h.version }}">查看</a></td>
       </tr>
     {% else %}
-      <tr><td colspan="7" class="muted">暂无历史</td></tr>
+      <tr><td colspan="8" class="muted">暂无历史</td></tr>
     {% endfor %}
     </tbody>
   </table>

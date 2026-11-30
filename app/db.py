@@ -80,6 +80,23 @@ CREATE TABLE IF NOT EXISTS conclusions (
     UNIQUE (plot_id, version)
 );
 CREATE INDEX IF NOT EXISTS idx_conclusions_plot ON conclusions(plot_id, is_current);
+
+-- 规则快照：按规则指纹去重，同一套规则全库只留一份，供历史结论对照复用
+CREATE TABLE IF NOT EXISTS rule_snapshots (
+    rule_hash TEXT PRIMARY KEY,
+    rules_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+-- 结论依据存档：结论生成时所用的规则快照与季报修订（引用 records 主键，
+-- 复用已有季报修订行，不复制数据）。早期只有指纹、没有本行的结论仍可查原判定，
+-- 但对照重判时提示“缺依据”。
+CREATE TABLE IF NOT EXISTS conclusion_basis (
+    conclusion_id INTEGER PRIMARY KEY REFERENCES conclusions(id),
+    rule_hash TEXT NOT NULL,
+    record_snapshot_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 

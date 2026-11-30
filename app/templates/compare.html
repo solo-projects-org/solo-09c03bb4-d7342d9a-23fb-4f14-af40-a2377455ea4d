@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>地块 <span class="mono">{{ plot_id }}</span> · 两版结论对照
+  <a class="btn small secondary" style="float:right" href="/plots/{{ plot_id }}">返回地块详情</a>
+</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">选择对照版本与作物族</h2>
+  <form method="get" action="/plots/{{ plot_id }}/compare" class="form-row">
+    <div>
+      <label>旧版结论</label>
+      <select name="old" required>
+        {% for v in versions %}
+        <option value="{{ v.version }}" {% if sel_old == v.version %}selected{% endif %}>
+          v{{ v.version }}{% if v.is_current %}（现行）{% endif %} · {{ v.created_at }} UTC
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>新版结论</label>
+      <select name="new" required>
+        {% for v in versions %}
+        <option value="{{ v.version }}" {% if sel_new == v.version %}selected{% endif %}>
+          v{{ v.version }}{% if v.is_current %}（现行）{% endif %} · {{ v.created_at }} UTC
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>作物族</label>
+      <select name="family" required>
+        {% for fam in families %}
+        <option value="{{ fam }}" {% if sel_family == fam %}selected{% endif %}>{{ fam }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div><button class="btn" type="submit">开始对照</button></div>
+  </form>
+  {% if error %}<p class="flash error" style="margin-bottom:0">{{ error }}</p>{% endif %}
+</div>
+
+{% if data %}
+{% set fam = data.family %}
+<div class="card">
+  <h2 style="margin-top:0">一、两版原判定 · 作物族“{{ fam }}”连种问题</h2>
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:14px;margin:0 0 8px">旧版 v{{ data.old.version }} 原判定
+        <span class="muted">{{ data.old.created_at }} UTC</span></h3>
+      {% for f in data.old.original %}
+      <div class="issue-box {{ f.severity }}">
+        <span class="tag {{ f.severity }}">{{ '待补报' if f.severity == 'pending' else '确定超限' }}</span>
+        第 {{ f.season_from }}{% if f.season_to != f.season_from %}~{{ f.season_to }}{% endif %} 季
+        <div style="margin-top:4px">{{ f.message }}</div>
+      </div>
+      {% else %}<p class="muted">无该作物族的连种判定。</p>{% endfor %}
+      {% if not data.old.has_basis %}
+      <p class="flash error" style="margin:8px 0 0">该版仅留存指纹，缺对照依据，原判定仍可查。</p>{% endif %}
+    </div>
+    <div>
+      <h3 style="font-size:14px;margin:0 0 8px">新版 v{{ data.new.version }} 原判定
+        <span class="muted">{{ data.new.created_at }} UTC</span></h3>
+      {% for f in data.new.original %}
+      <div class="issue-box {{ f.severity }}">
+        <span class="tag {{ f.severity }}">{{ '待补报' if f.severity == 'pending' else '确定超限' }}</span>
+        第 {{ f.season_from }}{% if f.season_to != f.season_from %}~{{ f.season_to }}{% endif %} 季
+        <div style="margin-top:4px">{{ f.message }}</div>
+      </div>
+      {% else %}<p class="muted">无该作物族的连种判定。</p>{% endfor %}
+      {% if not data.new.has_basis %}
+      <p class="flash error" style="margin:8px 0 0">该版仅留存指纹，缺对照依据，原判定仍可查。</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">二、连种问题季段与状态比较</h2>
+  <table>
+    <thead><tr><th>季段</th><th>旧版 v{{ data.old.version }}</th><th>新版 v{{ data.new.version }}</th><th>变化</th></tr></thead>
+    <tbody>
+    {% for b in data.block_rows %}
+      <tr>
+        <td>第 {{ b.season_from }}{% if b.season_to != b.season_from %}~{{ b.season_to }}{% endif %} 季</td>
+        <td>
+          {% if b.old_severity %}
+            <span class="tag {{ b.old_severity }}">{{ b.old_label }}</span>
+          {% else %}<span class="muted">{{ b.old_label }}</span>{% endif %}
+        </td>
+        <td>
+          {% if b.new_severity %}
+            <span class="tag {{ b.new_severity }}">{{ b.new_label }}</span>
+          {% else %}<span class="muted">{{ b.new_label }}</span>{% endif %}
+        </td>
+        <td>
+          {% if b.change == 'unchanged' %}<span class="muted">无变化</span>
+          {% elif b.change == 'severity' %}<span class="badge b-pending">状态变化（待补报 ↔ 确定超限）</span>
+          {% elif b.change == 'added' %}<span class="badge b-issue">新版新增</span>
+          {% else %}<span class="badge b-ok">新版消失</span>{% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">两版均无“{{ fam }}”的连种判定。</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if data.cross_unavailable %}
+<div class="card">
+  <h2 style="margin-top:0">三、交叉重判</h2>
+  <div class="issue-box pending">
+    <strong>缺依据，无法交叉重判。</strong>
+    <div style="margin-top:4px">
+      版本 {{ data.missing_basis_versions }} 为早期结论，仅留存指纹、未存档当时的季报修订与规则明细，
+      因此“新版季报 × 旧版规则 / 旧版季报 × 新版规则”两次重判无法进行；两版原判定仍可对照查看。
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <h2 style="margin-top:0">三、交叉重判（各判一次）</h2>
+  <div class="grid2">
+    {% for key in ['data_only', 'rule_only'] %}
+    {% set c = data.cross[key] %}
+    <div>
+      <h3 style="font-size:14px;margin:0 0 4px">{{ c.label }}</h3>
+      <p class="muted" style="margin:0 0 8px">季报：{{ c.records_desc }} ｜ 规则：{{ c.rules_desc }}</p>
+      {% if c.rule_missing_family %}
+      <p class="flash error" style="margin:0">该版规则依据中没有作物族“{{ fam }}”的规则，本次未对其做连种判定。</p>
+      {% endif %}
+      {% for f in c.findings %}
+      <div class="issue-box {{ f.severity }}">
+        <span class="tag {{ f.severity }}">{{ '待补报' if f.severity == 'pending' else '确定超限' }}</span>
+        第 {{ f.season_from }}{% if f.season_to != f.season_from %}~{{ f.season_to }}{% endif %} 季
+        <div style="margin-top:4px">{{ f.message }}</div>
+      </div>
+      {% else %}<p class="muted">重判无“{{ fam }}”连种超限。</p>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">四、对照结论（变化归因）</h2>
+  {% if data.no_change %}
+    <p class="flash ok" style="margin-bottom:0">✓ {{ data.attribution_text }}</p>
+  {% else %}
+    <div class="issue-box issue">
+      <strong>两版连种结论存在差异。</strong>
+      <div style="margin-top:6px">{{ data.attribution_text }}</div>
+      <div class="muted" style="margin-top:8px">
+        判定口径：单项重判结果与新版原判定的连种季段及状态（待补报/确定超限）完全一致，
+        才视为该单项“足以得到新版结果”；两项单换都不一致则标明须合用。
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
