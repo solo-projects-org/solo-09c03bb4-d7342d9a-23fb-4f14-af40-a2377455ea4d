@@ -1,0 +1,18 @@
+services:
+  web:
+    build: .
+    image: agri-report-check:latest
+    container_name: agri-report-check
+    ports:
+      - "8000:8000"
+    environment:
+      APP_DB_PATH: /data/agri.db
+      APP_SECRET: change-me-in-production
+      # 设为 1 时容器首次启动自动载入 demo 演示数据（仅空库时生效）
+      SEED_DEMO: "1"
+    volumes:
+      - agri_data:/data
+    restart: unless-stopped
+
+volumes:
+  agri_data:

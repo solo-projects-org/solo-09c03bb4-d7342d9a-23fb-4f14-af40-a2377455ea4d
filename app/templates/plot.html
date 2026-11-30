@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>地块 <span class="mono">{{ plot_id }}</span>
+  {% if conclusion %}
+    {% if conclusion.confirmed %}<span class="badge b-confirmed">已确认 v{{ conclusion.version }}</span>
+    {% else %}<span class="badge b-review">待复核 v{{ conclusion.version }}</span>{% endif %}
+    {% if conclusion.status == 'has_issues' %}<span class="badge b-issue">有问题</span>
+    {% else %}<span class="badge b-ok">通过</span>{% endif %}
+  {% endif %}
+  <a class="btn small secondary" style="float:right" href="/">返回总览</a>
+</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">现行种植记录（每季取最高修订号）</h2>
+  <table>
+    <thead><tr><th>季序号</th><th>修订号</th><th>种植起始日</th><th>种植结束日</th><th>作物族</th><th>历史修订</th></tr></thead>
+    <tbody>
+    {% for r in records %}
+      <tr>
+        <td>第 {{ r.season }} 季</td>
+        <td>r{{ r.revision }}</td>
+        <td>{{ r.start_date }}</td><td>{{ r.end_date }}</td>
+        <td>{{ r.crop_family }}</td>
+        <td class="muted">
+          {% set revs = all_revisions | selectattr('season','equalto',r.season) | list %}
+          {% for x in revs %}r{{ x.revision }}（{{ x.crop_family }} {{ x.start_date }}~{{ x.end_date }}）{% if not loop.last %}；{% endif %}{% endfor %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">暂无记录</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">本版核查结论（v{{ conclusion.version if conclusion else '—' }}）
+    <span class="muted" style="font-weight:400">按季序排列，第一条即首个问题</span>
+  </h2>
+  {% if findings %}
+    {% for f in findings %}
+    <div class="issue-box {{ f.severity }}">
+      <span class="tag {{ f.severity }}">{{ '待补报' if f.severity == 'pending' else '问题' }}</span>
+      <strong>第 {{ f.season_from }}{% if f.season_to != f.season_from %}~{{ f.season_to }}{% endif %} 季 ·
+        {% if f.crop_family %}{{ f.crop_family }} · {% endif %}
+        {% if f.type == 'overlap' %}种植日期重叠
+        {% elif f.type == 'missing' %}缺报
+        {% elif f.type == 'consecutive' %}连种超限
+        {% elif f.type == 'fallow' %}未种季数超限{% endif %}
+      </strong>
+      <div style="margin-top:4px">{{ f.message }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">首末季之间未发现重叠、缺报或轮作超限问题。</p>
+  {% endif %}
+
+  {% if conclusion %}
+  <div style="margin-top:16px">
+    <form method="post" action="/plots/{{ plot_id }}/confirm" style="display:inline">
+      <button class="btn" type="submit"
+        {% if conclusion.confirmed %}disabled style="opacity:.55"{% endif %}>
+        {% if conclusion.confirmed %}本版已确认{% else %}复核无误，确认本版结论{% endif %}
+      </button>
+    </form>
+    <span class="muted" style="margin-left:12px">
+      确认时系统会再次比对种植记录与规则；若已变化，确认将被退回并提示重新查看。
+      已尝试确认 {{ conclusion.confirm_attempts }} 次。
+    </span>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">结论版本历史（旧结论仍可查）</h2>
+  <table>
+    <thead><tr><th>版本</th><th>状态</th><th>问题数</th><th>是否现行</th><th>复核</th><th>生成时间 (UTC)</th><th></th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td>v{{ h.version }}</td>
+        <td>{% if h.status == 'has_issues' %}<span class="badge b-issue">有问题</span>{% else %}<span class="badge b-ok">通过</span>{% endif %}</td>
+        <td>{{ h.findings_json | from_json | length }}</td>
+        <td>{% if h.is_current %}<span class="badge b-review">现行</span>{% else %}<span class="muted">历史</span>{% endif %}</td>
+        <td>{% if h.confirmed %}<span class="badge b-confirmed">已确认 {{ h.confirmed_at }}</span>{% else %}<span class="muted">未确认</span>{% endif %}</td>
+        <td class="muted">{{ h.created_at }}</td>
+        <td><a class="btn small secondary" href="/plots/{{ plot_id }}/versions/{{ h.version }}">查看</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">暂无历史</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

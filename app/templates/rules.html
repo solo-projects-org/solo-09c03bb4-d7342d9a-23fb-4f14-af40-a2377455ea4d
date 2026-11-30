@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>轮作规则（按作物族）</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">现行规则</h2>
+  {% if rules %}
+  <table>
+    <thead><tr><th>作物族</th><th>连种上限（季）</th><th>最长未种季数（季）</th><th>更新时间 (UTC)</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for r in rules %}
+      <tr>
+        <td class="mono">{{ r.crop_family }}</td>
+        <td>{{ r.max_consecutive }}</td>
+        <td>{{ r.max_fallow }}</td>
+        <td class="muted">{{ r.updated_at }}</td>
+        <td>
+          <form method="post" action="/rules/delete" style="display:inline"
+                onsubmit="return confirm('删除作物族“{{ r.crop_family }}”的规则？相关地块将重新分析。');">
+            <input type="hidden" name="crop_family" value="{{ r.crop_family }}">
+            <button class="btn small danger" type="submit">删除</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">尚未设置任何规则；未配置规则的作物族不参与轮作判定。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">新增 / 修改规则</h2>
+  <form method="post" action="/rules">
+    <div class="form-row">
+      <div>
+        <label>作物族</label>
+        <input name="crop_family" list="family-list" required placeholder="如 禾本科">
+        <datalist id="family-list">
+          {% for f in families_without_rule %}<option value="{{ f }}">{% endfor %}
+        </datalist>
+      </div>
+      <div>
+        <label>连种上限（最多连续种植季数）</label>
+        <input name="max_consecutive" type="number" min="1" value="2" required>
+      </div>
+      <div>
+        <label>最长未种季数（同族两次种植间最多空档）</label>
+        <input name="max_fallow" type="number" min="1" value="3" required>
+      </div>
+      <div><button class="btn" type="submit">保存并重算</button></div>
+    </div>
+  </form>
+  <p class="muted" style="margin-top:10px">
+    保存后所有地块立即重新分析并生成新版结论，旧结论保留可查，当前结果转为<strong>待复核</strong>。
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">规则变更流水</h2>
+  <table>
+    <thead><tr><th>时间 (UTC)</th><th>作物族</th><th>旧连种/未种</th><th>新连种/未种</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td class="muted">{{ h.changed_at }}</td>
+        <td class="mono">{{ h.crop_family }}</td>
+        <td>{{ h.old_max_consecutive if h.old_max_consecutive is not none else '—' }} /
+            {{ h.old_max_fallow if h.old_max_fallow is not none else '—' }}</td>
+        <td>{{ h.new_max_consecutive if h.new_max_consecutive is not none else '删除' }} /
+            {{ h.new_max_fallow if h.new_max_fallow is not none else '删除' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">暂无变更</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

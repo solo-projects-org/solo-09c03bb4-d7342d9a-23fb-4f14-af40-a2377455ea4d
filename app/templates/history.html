@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>存档与历史</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">CSV 导入批次（含退回留痕）</h2>
+  <table>
+    <thead><tr><th>#</th><th>文件</th><th>结果</th><th>行数</th><th>说明</th><th>时间 (UTC)</th></tr></thead>
+    <tbody>
+    {% for u in uploads %}
+      <tr>
+        <td>{{ u.id }}</td><td class="mono">{{ u.filename }}</td>
+        <td><span class="badge b-{{ u.status }}">{{ '接受' if u.status == 'accepted' else '退回' }}</span></td>
+        <td>{{ u.row_count }}</td><td>{{ u.message }}</td><td class="muted">{{ u.created_at }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">暂无批次</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">结论版本流水（最近 50 条）</h2>
+  <table>
+    <thead><tr><th>地块</th><th>版本</th><th>状态</th><th>问题数</th><th>现行</th><th>复核</th><th>生成时间 (UTC)</th><th></th></tr></thead>
+    <tbody>
+    {% for c in conclusions %}
+      <tr>
+        <td class="mono">{{ c.plot_id }}</td><td>v{{ c.version }}</td>
+        <td>{% if c.status == 'has_issues' %}<span class="badge b-issue">有问题</span>{% else %}<span class="badge b-ok">通过</span>{% endif %}</td>
+        <td>{{ c.findings_json | from_json | length }}</td>
+        <td>{% if c.is_current %}<span class="badge b-review">现行</span>{% else %}<span class="muted">历史</span>{% endif %}</td>
+        <td>{% if c.confirmed %}<span class="badge b-confirmed">已确认</span>{% else %}<span class="muted">未确认</span>{% endif %}</td>
+        <td class="muted">{{ c.created_at }}</td>
+        <td><a class="btn small secondary" href="/plots/{{ c.plot_id }}/versions/{{ c.version }}">查看</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">暂无结论</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

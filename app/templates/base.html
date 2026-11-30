@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}种植季报核查平台{% endblock %}</title>
+  <style>
+    :root { --line:#d8dee6; --bg:#f5f7fa; --primary:#1f6f54; --danger:#b3261e;
+            --warn:#a15c00; --ok:#1f6f54; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",
+            "Helvetica Neue",Arial,sans-serif; background:var(--bg); color:#1f2733; }
+    header { background:#173f35; color:#fff; padding:0 24px; display:flex;
+             align-items:center; gap:28px; height:56px; }
+    header .brand { font-weight:700; font-size:17px; }
+    header nav a { color:#cfe0d8; text-decoration:none; margin-right:18px; font-size:14px; }
+    header nav a:hover { color:#fff; }
+    main { max-width:1180px; margin:24px auto; padding:0 20px; }
+    h1 { font-size:21px; margin:0 0 16px; }
+    h2 { font-size:16px; margin:26px 0 10px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px;
+            padding:18px 20px; margin-bottom:18px; }
+    table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line);
+             vertical-align:top; }
+    th { background:#f0f3f7; font-weight:600; white-space:nowrap; }
+    tr:last-child td { border-bottom:none; }
+    .badge { display:inline-block; padding:2px 9px; border-radius:999px;
+             font-size:12px; font-weight:600; white-space:nowrap; }
+    .b-ok { background:#e3f2ea; color:var(--ok); }
+    .b-issue { background:#fbe4e2; color:var(--danger); }
+    .b-pending { background:#fdf0d9; color:var(--warn); }
+    .b-review { background:#e8eefc; color:#274690; }
+    .b-confirmed { background:#e3f2ea; color:var(--ok); }
+    .b-rejected { background:#fbe4e2; color:var(--danger); }
+    .b-accepted { background:#e3f2ea; color:var(--ok); }
+    .flash { padding:11px 15px; border-radius:8px; margin-bottom:14px; font-size:14px; }
+    .flash.ok { background:#e3f2ea; color:#15573f; border:1px solid #b6dcc8; }
+    .flash.error { background:#fbe4e2; color:#8c1d18; border:1px solid #efc4c1; }
+    .btn { display:inline-block; background:var(--primary); color:#fff; border:0;
+           padding:9px 18px; border-radius:8px; font-size:14px; cursor:pointer;
+           text-decoration:none; }
+    .btn.secondary { background:#4a5968; }
+    .btn.danger { background:var(--danger); }
+    .btn.small { padding:5px 12px; font-size:13px; }
+    input, select { padding:8px 10px; border:1px solid var(--line); border-radius:7px;
+                    font-size:14px; min-width:160px; }
+    label { font-size:13px; color:#44505e; display:block; margin-bottom:4px; }
+    .form-row { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end; }
+    .form-row > div { display:flex; flex-direction:column; }
+    .muted { color:#6b7785; font-size:12.5px; }
+    a { color:#1f6f54; }
+    .mono { font-family:ui-monospace,Menlo,Consolas,monospace; }
+    .issue-box { border-left:4px solid var(--line); padding:10px 14px; margin-bottom:8px;
+                 background:#fafbfc; border-radius:0 8px 8px 0; font-size:13.5px; }
+    .issue-box.issue { border-left-color:var(--danger); }
+    .issue-box.pending { border-left-color:var(--warn); }
+    .tag { font-size:11px; padding:1px 7px; border-radius:6px; margin-right:6px; }
+    .tag.issue { background:#fbe4e2; color:var(--danger); }
+    .tag.pending { background:#fdf0d9; color:var(--warn); }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    @media (max-width:900px) { .grid2 { grid-template-columns:1fr; } }
+    code { background:#eef1f5; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+  </style>
+</head>
+<body>
+<header>
+  <span class="brand">🌱 种植季报核查平台</span>
+  <nav>
+    <a href="/">总览</a>
+    <a href="/upload">导入季报</a>
+    <a href="/rules">轮作规则</a>
+    <a href="/history">存档与历史</a>
+  </nav>
+</header>
+<main>
+  {% for f in (flashes or []) %}
+    <div class="flash {{ f.level }}">{{ f.msg }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

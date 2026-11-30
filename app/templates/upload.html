@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>导入种植季报 CSV</h1>
+<div class="card">
+  <form method="post" action="/upload" enctype="multipart/form-data">
+    <label>选择 CSV 文件（UTF-8 / GBK 编码）</label>
+    <input type="file" name="file" accept=".csv" required
+           style="min-width:360px; margin-bottom:14px">
+    <div>
+      <button class="btn" type="submit">上传并核查</button>
+      <a class="btn secondary" href="/">返回总览</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">CSV 格式要求</h2>
+  <p class="muted">必需列（表头支持中文或英文）：</p>
+  <table>
+    <thead><tr><th>中文表头</th><th>英文表头</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>地块号</td><td class="mono">plot_id</td><td>同一地块编号</td></tr>
+      <tr><td>季序号</td><td class="mono">season</td><td>整数，从 1 开始</td></tr>
+      <tr><td>种植起始日 / 种植结束日</td><td class="mono">start_date / end_date</td><td>YYYY-MM-DD；也可合并为单列「种植起止日」，格式 <code>起始~结束</code></td></tr>
+      <tr><td>作物族</td><td class="mono">crop_family</td><td>如 禾本科、豆科</td></tr>
+      <tr><td>修订号</td><td class="mono">revision</td><td>整数 &ge; 1；同地块同季更正必须提高</td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:12px">
+    校验规则：现行版原样重传沿用原结果；旧修订号或同修订号异文将导致<strong>整份退回</strong>，本批任何行都不会落库。
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">示例</h2>
+  <pre class="mono muted" style="margin:0; white-space:pre-wrap">地块号,季序号,种植起始日,种植结束日,作物族,修订号
+A01,1,2024-03-01,2024-06-10,禾本科,1
+A01,2,2024-06-15,2024-09-20,豆科,1
+A01,2,2024-06-16,2024-09-22,豆科,2</pre>
+</div>
+{% endblock %}

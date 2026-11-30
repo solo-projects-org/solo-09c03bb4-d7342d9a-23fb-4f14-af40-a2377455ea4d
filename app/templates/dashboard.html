@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>地块总览
+  <a class="btn small" style="float:right" href="/upload">导入 CSV 季报</a>
+</h1>
+
+<div class="card">
+  <h2 style="margin-top:0">需补报或复查（{{ need_attention|length }} 块）</h2>
+  {% if need_attention %}
+  <table>
+    <thead><tr><th>地块号</th><th>季范围</th><th>问题数</th><th>其中待补报</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for p in need_attention %}
+      <tr>
+        <td class="mono">{{ p.plot_id }}</td>
+        <td>第 {{ p.seasons }} 季（{{ p.season_count }} 季）</td>
+        <td>{{ p.issue_count }}</td>
+        <td>{{ p.pending_count }}</td>
+        <td>
+          {% if p.status == 'has_issues' %}<span class="badge b-issue">有问题</span>{% else %}<span class="badge b-ok">通过</span>{% endif %}
+          <span class="badge b-review">待复核</span>
+        </td>
+        <td><a class="btn small" href="/plots/{{ p.plot_id }}">查看/复核</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">当前没有待处理地块。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">全部地块（{{ plots|length }}）</h2>
+  {% if plots %}
+  <table>
+    <thead><tr><th>地块号</th><th>季范围</th><th>现行版本</th><th>核查状态</th><th>复核状态</th><th>确认时间</th><th></th></tr></thead>
+    <tbody>
+    {% for p in plots %}
+      <tr>
+        <td class="mono">{{ p.plot_id }}</td>
+        <td>第 {{ p.seasons }} 季</td>
+        <td>v{{ p.version }}</td>
+        <td>
+          {% if p.status == 'has_issues' %}
+            <span class="badge b-issue">有问题（{{ p.issue_count }}）</span>
+          {% else %}<span class="badge b-ok">通过</span>{% endif %}
+          {% if p.has_pending %}<span class="badge b-pending">含待补报 {{ p.pending_count }}</span>{% endif %}
+        </td>
+        <td>
+          {% if p.review_state == 'confirmed' %}<span class="badge b-confirmed">已确认</span>
+          {% else %}<span class="badge b-review">待复核</span>{% endif %}
+        </td>
+        <td class="muted">{{ p.confirmed_at or '—' }}</td>
+        <td><a class="btn small" href="/plots/{{ p.plot_id }}">详情</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">还没有任何种植记录，请先到「导入季报」上传 CSV。</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">最近导入批次</h2>
+  <table>
+    <thead><tr><th>#</th><th>文件</th><th>结果</th><th>行数</th><th>说明</th><th>时间 (UTC)</th></tr></thead>
+    <tbody>
+    {% for u in uploads %}
+      <tr>
+        <td>{{ u.id }}</td><td class="mono">{{ u.filename }}</td>
+        <td><span class="badge b-{{ u.status }}">{{ '接受' if u.status == 'accepted' else '退回' }}</span></td>
+        <td>{{ u.row_count }}</td><td>{{ u.message }}</td><td class="muted">{{ u.created_at }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">暂无批次</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

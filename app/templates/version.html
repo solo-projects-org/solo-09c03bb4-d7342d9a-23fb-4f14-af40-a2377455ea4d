@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>地块 <span class="mono">{{ plot_id }}</span> · 结论 v{{ conc.version }}
+  {% if conc.is_current %}<span class="badge b-review">现行版本</span>{% else %}<span class="badge" style="background:#eceff3;color:#5a6675">历史版本（只读）</span>{% endif %}
+  <a class="btn small secondary" style="float:right" href="/plots/{{ plot_id }}">返回地块详情</a>
+</h1>
+
+<div class="card">
+  <table>
+    <tr><th style="width:180px">核查状态</th><td>
+      {% if conc.status == 'has_issues' %}<span class="badge b-issue">有问题</span>{% else %}<span class="badge b-ok">通过</span>{% endif %}
+    </td></tr>
+    <tr><th>复核状态</th><td>
+      {% if conc.confirmed %}<span class="badge b-confirmed">已确认（{{ conc.confirmed_at }} UTC）</span>
+      {% else %}<span class="badge b-review">未确认</span>{% endif %}
+      （确认尝试 {{ conc.confirm_attempts }} 次）
+    </td></tr>
+    <tr><th>生成时间</th><td class="muted">{{ conc.created_at }} UTC</td></tr>
+    <tr><th>种植记录指纹</th><td class="mono muted" style="word-break:break-all">{{ conc.record_hash }}</td></tr>
+    <tr><th>规则指纹</th><td class="mono muted" style="word-break:break-all">{{ conc.rule_hash }}</td></tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0">问题清单（{{ findings|length }}）</h2>
+  {% if findings %}
+    {% for f in findings %}
+    <div class="issue-box {{ f.severity }}">
+      <span class="tag {{ f.severity }}">{{ '待补报' if f.severity == 'pending' else '问题' }}</span>
+      <strong>第 {{ f.season_from }}{% if f.season_to != f.season_from %}~{{ f.season_to }}{% endif %} 季
+        {% if f.crop_family %}· {{ f.crop_family }}{% endif %}</strong>
+      <div style="margin-top:4px">{{ f.message }}</div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">该版本未发现问题。</p>
+  {% endif %}
+</div>
+{% endblock %}
